@@ -1,0 +1,11 @@
+{
+  "name": "rallyweft",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "description": "Offline multi-court round robin scheduler with a pairing atlas and printable team sheets.",
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "test": "node --test test/core.test.cjs"
+  }
+}
