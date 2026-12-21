@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta
+      name="description"
+      content="Build a multi-court round robin offline. Inspect every pairing, compare court plans, and print a team sheet."
+    />
+    <title>Rallyweft · Court scheduler</title>
+    <style>
+      /*__STYLE__*/
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#atlas">Skip to pairing atlas</a>
+    <header class="bar">
+      <div class="barinner">
+        <div class="brand">
+          <svg width="37" height="37" viewBox="0 0 37 37" aria-hidden="true">
+            <rect width="37" height="37" rx="10" fill="#dbef87" />
+            <g fill="none" stroke="#173f38" stroke-width="2.4" stroke-linecap="round">
+              <path d="M9 11h13a6 6 0 0 1 0 12h-7m-6-6h13M9 29V11m7 13 5 5" />
+            </g></svg
+          ><span>Rallyweft</span>
+        </div>
+        <span class="bar-rule"></span><span class="bar-sub">Tournament desk</span>
+        <nav aria-label="File actions">
+          <button type="button" id="open">Open setup</button
+          ><button type="button" id="save" class="solid-light">Save setup</button
+          ><input type="file" id="file" accept=".json,application/json" hidden />
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <section class="intro" aria-labelledby="event-title">
+        <div>
+          <p class="overline"><i></i> ROUND ROBIN <span>/</span> COURT PLANNER</p>
+          <h1 id="event-title">Saturday court club</h1>
+          <p class="intro-sub" id="date-line"></p>
+        </div>
+        <div class="hero-mark" aria-hidden="true">
+          <svg viewBox="0 0 156 85" fill="none">
+            <g stroke="#29766a" stroke-width="1.8">
+              <path
+                d="m18 40 88-29 36 30-88 31Z M30 36l36 31m28-52 36 31M67 24l36 31M19 40l36 30m-19-26 73-24m-58 37 73-25M68 24l7-2"
+              />
+              <path d="m64 26 4-12 40 34-4 11" stroke="#738637" stroke-width="2.5" />
+              <path d="m10 53 20 16m-8-23 7 6" stroke="#a0ad95" />
+            </g>
+          </svg>
+        </div>
+      </section>
+      <nav class="mobile-jumps" aria-label="Jump to a section">
+        <a href="#setup-head">Edit setup</a><a href="#atlas">Pairing atlas</a
+        ><a href="#sheet">Court sheet</a>
+      </nav>
+      <section class="stats" aria-label="Schedule at a glance">
+        <div>
+          <span class="stat-head">Pool</span><strong id="s-pool"></strong><small id="s-per"></small>
+        </div>
+        <div>
+          <span class="stat-head">Pairings</span><strong id="s-matches"></strong
+          ><small>Each pair meets once</small>
+        </div>
+        <div>
+          <span class="stat-head">Court waves</span><strong id="s-waves"></strong
+          ><small id="s-courts"></small>
+        </div>
+        <div class="last-stat">
+          <span class="stat-head">Final whistle</span><strong id="s-end"></strong
+          ><small id="s-span"></small>
+        </div>
+      </section>
+      <noscript
+        ><p>This offline planner requires JavaScript. No information is sent anywhere.</p></noscript
+      >
+      <div id="stale" role="status" class="notice" hidden></div>
+      <div id="error" role="alert" class="error" hidden></div>
+      <div class="desk">
+        <aside class="setup" aria-labelledby="setup-head">
+          <div class="section-head">
+            <span class="num">01</span>
+            <h2 id="setup-head" tabindex="-1">The setup</h2>
+          </div>
+          <form id="setup-form" novalidate>
+            <label for="title">Event name</label
+            ><input
+              id="title"
+              maxlength="128"
+              aria-describedby="title-help"
+              type="text"
+              required
+            /><span id="title-help" class="sr">Up to 64 characters.</span>
+            <div class="label-row">
+              <label for="teams">Team names</label><span>One per line</span>
+            </div>
+            <textarea
+              id="teams"
+              rows="6"
+              spellcheck="false"
+              required
+              aria-describedby="teams-help"
+            ></textarea
+            ><small id="teams-help">2–24 distinct teams</small>
+            <div class="fields">
+              <div>
+                <label for="date">Event date</label
+                ><input type="date" id="date" min="2000-01-01" max="2099-12-31" />
+              </div>
+              <div><label for="start">Start time</label><input type="time" id="start" /></div>
+            </div>
+            <div class="thirds">
+              <div>
+                <label for="courts">Courts</label
+                ><input type="number" id="courts" min="1" max="12" />
+              </div>
+              <div>
+                <label for="minutes">Match <em>(min)</em></label
+                ><input type="number" id="minutes" min="1" max="180" />
+              </div>
+              <div>
+                <label for="change">Switch <em>(min)</em></label
+                ><input type="number" id="change" min="0" max="60" />
+              </div>
+            </div>
+            <label for="mode">Scheduling style</label
+            ><select id="mode">
+              <option value="compact">Compact waves</option>
+              <option value="rounds">Full rounds first</option>
+            </select>
+            <p id="field-error" role="alert" class="field-error" hidden></p>
+            <button class="primary apply" type="submit">
+              Build schedule
+              <svg
+                aria-hidden="true"
+                width="17"
+                height="17"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+              >
+                <path d="m4 15 11-11M5 4h10v10" />
+              </svg>
+            </button>
+            <button class="text-btn demo" type="button" id="demo">Restore club demo</button>
+          </form>
+        </aside>
+        <div class="workspace">
+          <section class="atlas-panel" id="atlas" tabindex="-1" aria-labelledby="atlas-head">
+            <div class="section-head">
+              <span class="num">02</span>
+              <h2 id="atlas-head">Pairing atlas</h2>
+              <span class="paper-tag">MATCH MAP</span>
+            </div>
+            <p class="desc">
+              Pick a tile to find that matchup. Its number is the wave: games that start together.
+            </p>
+            <div class="atlas-body">
+              <div
+                class="matrix-scroll"
+                tabindex="0"
+                role="region"
+                aria-label="Pairing atlas, scroll if needed"
+              >
+                <table id="matrix">
+                  <caption class="sr">
+                    Matchups by team; column letters match the roster on the left
+                  </caption>
+                </table>
+              </div>
+              <section class="ticket" aria-labelledby="ticket-title">
+                <p id="ticket-title" class="ticket-eye"><i></i> MATCH SPOTLIGHT</p>
+                <div id="spot"></div>
+                <button type="button" id="find-wave">
+                  Show wave
+                  <svg
+                    aria-hidden="true"
+                    width="15"
+                    height="15"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                  >
+                    <path d="M8 2v11m-5-5 5 5 5-5" />
+                  </svg>
+                </button>
+              </section>
+            </div>
+            <div class="atlas-foot">
+              <span aria-hidden="true" class="legend-swatch"></span><span>Earlier</span
+              ><span class="legend-line"></span><span>Later</span
+              ><span class="vhint">One tile per pairing</span>
+            </div>
+          </section>
+          <section class="compare" aria-labelledby="compare-head">
+            <div class="compare-copy">
+              <p class="mini-kicker">FLOOR TIME</p>
+              <h2 id="compare-head">Two ways to run it</h2>
+              <p id="compare-note"></p>
+            </div>
+            <div class="rails" id="rails"></div>
+          </section>
+          <details class="method">
+            <summary>Scheduling notes &amp; limits</summary>
+            <p>
+              <b>Full rounds</b> finish every match in one circle-method round before the next
+              begins. An odd pool has one bye per round. <b>Compact waves</b> can mix rounds to fill
+              courts. A deterministic search favors fewer waves, then fewer consecutive appearances.
+              The result never takes longer than the full-round plan, but is not always the shortest
+              possible.
+            </p>
+            <p id="fairness"></p>
+            <p>
+              Match times are estimates in venue wall time. Switch minutes are added between waves,
+              not after the final game. This is one pool with no seedings, playoffs, uneven match
+              lengths or guaranteed rest interval. Clock changes and venue closures are not modeled.
+            </p>
+          </details>
+        </div>
+      </div>
+      <section class="sheet" id="sheet" tabindex="-1" aria-labelledby="sheet-head">
+        <div class="sheet-heading">
+          <div class="section-head">
+            <span class="num">03</span>
+            <h2 id="sheet-head">Court sheet</h2>
+          </div>
+          <div class="export">
+            <button type="button" id="csv">Download CSV</button
+            ><button type="button" id="print">Print sheet</button>
+          </div>
+        </div>
+        <div class="sheet-tools">
+          <div>
+            <label for="filter">View</label
+            ><select id="filter"></select>
+          </div>
+          <p id="sheet-meta"></p>
+        </div>
+        <div
+          id="sheet-scroll"
+          class="run-scroll"
+          role="region"
+          aria-label="Schedule table, scroll if needed"
+          tabindex="0"
+        >
+          <table id="run-table"></table>
+        </div>
+      </section>
+      <section class="print-only" aria-label="Printable schedule">
+        <h1 id="print-title"></h1>
+        <p id="print-info"></p>
+        <table id="print-table"></table>
+      </section>
+      <footer>
+        <div><b>Rallyweft</b> <span>·</span> The local tournament desk</div>
+        <p>Works offline. Save a setup file to keep your edits.</p>
+      </footer>
+      <div id="announce" aria-live="polite" class="sr"></div>
+    </main>
+    <script>
+      /*__CORE__*/
+    </script>
+    <script>
+      /*__APP__*/
+    </script>
+  </body>
+</html>

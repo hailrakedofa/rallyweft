@@ -1,0 +1,2302 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta
+      name="description"
+      content="Build a multi-court round robin offline. Inspect every pairing, compare court plans, and print a team sheet."
+    />
+    <title>Rallyweft · Court scheduler</title>
+    <style>
+      :root {
+  color-scheme: light;
+  --bg: #f3f4ea;
+  --paper: #fcfdf7;
+  --ink: #182e2a;
+  --muted: #4d6258;
+  --line: #cbd1bf;
+  --deep: #153f36;
+  --leaf: #d9ed80;
+  --green: #2b6658;
+  --warm: #f6e9c1;
+  --sans: Arial, Helvetica, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+  --serif: Georgia, 'Times New Roman', serif;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 16px;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.46 var(--sans);
+}
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button,
+select {
+  cursor: pointer;
+}
+button {
+  font-weight: 700;
+  padding: 9px 14px;
+  border: 1px solid #8d9d8c;
+  border-radius: 6px;
+  background: transparent;
+  min-height: 38px;
+}
+button:hover:enabled {
+  background: #e4eada;
+}
+button:disabled {
+  opacity: 0.54;
+  cursor: not-allowed;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #906108;
+  outline-offset: 3px;
+}
+.bar button:focus-visible,
+.ticket button:focus-visible {
+  outline-color: #f7cb60;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1,
+h2 {
+  font-family: var(--serif);
+  font-weight: 500;
+}
+h1 {
+  font-size: clamp(2.45rem, 4vw, 3.8rem);
+  line-height: 1.06;
+  letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-size: 1.72rem;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+.sr,
+.skip:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.skip:focus {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  padding: 10px;
+  background: white;
+  color: black;
+  z-index: 99;
+}
+.bar {
+  background: #173f37;
+  color: #f7fbef;
+}
+.barinner,
+main {
+  max-width: 1300px;
+  margin: 0 auto;
+  padding: 0 clamp(16px, 3.6vw, 54px);
+}
+.barinner {
+  min-height: 65px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 1.52rem var(--serif);
+  letter-spacing: -0.035em;
+}
+.bar-rule {
+  height: 20px;
+  width: 1px;
+  background: #709286;
+}
+.bar-sub {
+  color: #d2dfd2;
+  font-size: 13px;
+}
+.bar nav {
+  margin-left: auto;
+  display: flex;
+  gap: 9px;
+}
+.bar button {
+  font-size: 13px;
+  border-color: #91aa98;
+  color: #eff7e8;
+}
+.bar button:hover:enabled {
+  background: #2c584c;
+}
+.bar button.solid-light {
+  background: #def08e;
+  color: #233c27;
+  border-color: #def08e;
+}
+.bar .solid-light:hover:enabled {
+  background: #eff8b6;
+}
+.intro {
+  padding: 26px 0 21px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.overline,
+.mini-kicker,
+.ticket-eye,
+.paper-tag,
+.num,
+.stat-head {
+  font: 700 10px/1.35 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.overline {
+  color: #42604e;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 7px;
+}
+.overline i,
+.ticket-eye i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5c7c35;
+}
+.overline span {
+  color: #798269;
+}
+.intro-sub {
+  color: var(--muted);
+  margin-top: 7px;
+  font-size: 14px;
+}
+.hero-mark {
+  width: 150px;
+  align-self: center;
+  flex-shrink: 0;
+}
+.hero-mark svg {
+  display: block;
+  width: 100%;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid #b7c2ab;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #e9eddf;
+}
+.stats > div {
+  padding: 13px 18px 14px;
+  display: grid;
+  grid-template-columns: 1fr;
+  align-content: center;
+  border-left: 1px solid #c2cbb6;
+}
+.stats > div:first-child {
+  border-left: 0;
+}
+.stat-head {
+  color: #475b4c;
+}
+.stats strong {
+  font: 500 2.1rem/1.05 var(--serif);
+  letter-spacing: -0.06em;
+  margin: 3px 0;
+}
+.stats small {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.stats .last-stat {
+  background: #daebaa;
+}
+.notice,
+.error {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 12px 15px;
+  margin-top: 14px;
+  border: 1px solid;
+  border-radius: 7px;
+}
+.notice {
+  background: #fff2bf;
+  color: #60450d;
+}
+.error {
+  background: #ffe9e3;
+  color: #80271d;
+}
+.desk {
+  display: grid;
+  grid-template-columns: minmax(238px, 270px) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 20px;
+  align-items: start;
+}
+.setup,
+.atlas-panel,
+.sheet,
+.compare {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 12px;
+  min-width: 0;
+}
+.setup,
+.atlas-panel,
+.sheet {
+  padding: 20px;
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.num {
+  letter-spacing: 0.02em;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 23px;
+  border: 1px solid #a4b09d;
+  border-radius: 4px;
+  color: #44624f;
+  font-size: 10px;
+}
+.paper-tag {
+  margin-left: auto;
+  color: #4a6c55;
+  font-size: 9px;
+  border: 1px solid #cbdbc2;
+  border-radius: 20px;
+  padding: 4px 8px;
+  letter-spacing: 0.11em;
+  white-space: nowrap;
+}
+.setup form {
+  margin-top: 16px;
+}
+.setup label,
+.sheet-tools label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 4px;
+  line-height: 1.35;
+}
+.setup input,
+.setup textarea,
+.setup select,
+.sheet-tools select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  background: #fffef8;
+  border: 1px solid #a9b5a2;
+  border-radius: 5px;
+  padding: 7px 9px;
+  line-height: 1.3;
+}
+.setup input,
+.setup select {
+  min-height: 36px;
+}
+.setup input:invalid {
+  box-shadow: none;
+}
+.setup [aria-invalid='true'] {
+  border-color: #a13624;
+  background: #fff4f0;
+}
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.label-row span,
+.setup small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.setup textarea {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.6;
+  resize: vertical;
+  min-height: 75px;
+  display: block;
+}
+.setup small {
+  display: block;
+  margin-top: 3px;
+}
+.fields,
+.thirds {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  min-width: 0;
+}
+.fields {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+.thirds {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.fields > div,
+.thirds > div {
+  min-width: 0;
+}
+.fields input {
+  font-size: 12px;
+  padding: 6px 4px;
+}
+.setup em {
+  font-weight: 400;
+  font-style: normal;
+}
+.primary {
+  background: var(--deep);
+  border-color: var(--deep);
+  color: white;
+}
+.primary:hover:enabled {
+  background: #286452;
+}
+.apply {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+}
+.apply span {
+  font-size: 16px;
+  color: var(--leaf);
+}
+.text-btn {
+  padding: 4px;
+  border: 0;
+  min-height: 32px;
+  color: #536a57;
+  background: transparent;
+  font-size: 12px;
+}
+.demo {
+  display: block;
+  margin: 3px auto -6px;
+}
+.workspace {
+  min-width: 0;
+}
+.desc {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 6px 0 15px;
+}
+.atlas-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 0.47fr);
+  gap: 16px;
+  align-items: stretch;
+}
+.matrix-scroll,
+.run-scroll {
+  min-width: 0;
+  max-width: 100%;
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+}
+.matrix-scroll {
+  padding: 1px 2px 4px;
+}
+.matrix-scroll table {
+  border-collapse: separate;
+  border-spacing: 3px;
+  font-size: 11px;
+  width: max-content;
+  min-width: 100%;
+}
+#matrix th {
+  font-weight: 600;
+  color: #475e52;
+}
+#matrix th[scope='col'] {
+  font: 600 11px var(--mono);
+  height: 17px;
+}
+#matrix th[scope='row'] {
+  text-align: left;
+  max-width: 125px;
+  white-space: nowrap;
+  font: 600 12px var(--sans);
+}
+.row-key {
+  display: inline-block;
+  margin-right: 6px;
+  color: #536d57;
+  font: 700 10px var(--mono);
+}
+.team-name {
+  display: inline-block;
+  max-width: 88px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.matrix-scroll td {
+  text-align: center;
+  min-width: 25px;
+  height: 24px;
+  padding: 0;
+}
+.matrix-scroll td button {
+  display: block;
+  width: 100%;
+  min-width: 25px;
+  height: 26px;
+  min-height: 0;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  font: 700 11px var(--mono);
+  color: #17372e;
+}
+.matrix-scroll td button:hover {
+  border-color: #153e38;
+  filter: brightness(0.96);
+}
+.matrix-scroll .active {
+  outline: 2px solid #183e33;
+  outline-offset: 1px;
+}
+.tone0 {
+  background: #e6f0b9;
+}
+.tone1 {
+  background: #cbdc9a;
+}
+.tone2 {
+  background: #abc899;
+}
+.tone3 {
+  background: #87b79c;
+}
+.tone4 {
+  background: #68a898;
+}
+.diag {
+  font-family: var(--mono);
+  color: #8a9b86;
+  background: #f0f2e8;
+  border-radius: 3px;
+}
+.mirror {
+  background: repeating-linear-gradient(
+    135deg,
+    #f1f3e9,
+    #f1f3e9 1px,
+    transparent 1px,
+    transparent 5px
+  );
+  border-radius: 3px;
+}
+.ticket {
+  background: #183f38;
+  color: #f7fbed;
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+.ticket:after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  right: -15px;
+  width: 65px;
+  height: 65px;
+  border: 1px solid #568574;
+  border-radius: 50%;
+  box-shadow: 0 0 0 8px #285449, 0 0 0 9px #507a6c;
+  pointer-events: none;
+  opacity: 0.55;
+}
+.ticket-eye {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: #d8eaa2;
+  font-size: 9px;
+  position: relative;
+  z-index: 1;
+}
+.ticket-eye i {
+  width: 6px;
+  height: 6px;
+  background: #c9ea72;
+}
+.match-team {
+  font: 500 clamp(20px, 2vw, 29px) / 1.06 var(--serif);
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.duel {
+  padding: 20px 0 15px;
+  position: relative;
+  z-index: 1;
+}
+.versus {
+  font: 700 10px/1.5 var(--mono);
+  color: #c9dd9f;
+  letter-spacing: 0.08em;
+  margin: 5px 0;
+}
+.ticket-meta {
+  padding: 10px 0;
+  border-top: 1px dashed #719180;
+  margin-bottom: 8px;
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  color: #dce8dc;
+}
+.ticket-meta strong {
+  color: white;
+}
+.ticket button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: auto;
+  width: 100%;
+  border-color: #84a89a;
+  color: #f8ffdf;
+  font-size: 12px;
+}
+.ticket button:hover:enabled {
+  background: #2b594b;
+}
+.atlas-foot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--muted);
+  border-top: 1px solid #e0e6d6;
+  margin-top: 13px;
+  padding-top: 10px;
+}
+.legend-swatch {
+  width: 9px;
+  height: 9px;
+  border: 1px solid #97a778;
+  background: #e4eeb6;
+}
+.legend-line {
+  width: 42px;
+  height: 5px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #e6f0b9, #68a898);
+}
+.vhint {
+  margin-left: auto;
+}
+.compare {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: 20px;
+  padding: 16px 20px;
+  margin-top: 14px;
+  background: #e8efd9;
+}
+.mini-kicker {
+  color: #51683e;
+  font-size: 9px;
+  margin-bottom: 4px;
+}
+.compare h2 {
+  font-size: 1.45rem;
+}
+.compare-copy > p:last-child {
+  margin-top: 5px;
+  font-size: 12px;
+  color: #40583d;
+}
+.rails {
+  display: grid;
+  gap: 7px;
+}
+.rlabel {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #2e4938;
+  font-size: 11px;
+}
+.rlabel b {
+  white-space: nowrap;
+}
+.track {
+  height: 6px;
+  margin-top: 3px;
+  border-radius: 6px;
+  background: #d5ddc7;
+  overflow: hidden;
+}
+.fill {
+  height: 100%;
+  background: #497d62;
+  border-radius: 6px;
+}
+.rail:nth-child(2) .fill {
+  background: #79886c;
+}
+.method {
+  margin: 12px 3px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.method summary {
+  color: #375648;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 0;
+}
+.method p {
+  margin: 6px 0 0;
+  max-width: 85ch;
+}
+.sheet {
+  margin-top: 18px;
+}
+.sheet-heading,
+.sheet-tools,
+.sheet-tools > div,
+.export {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sheet-heading,
+.sheet-tools {
+  justify-content: space-between;
+}
+.export button {
+  font-size: 12px;
+  min-height: 34px;
+}
+.sheet-tools {
+  margin: 16px 0 12px;
+}
+.sheet-tools label {
+  margin: 0;
+}
+.sheet-tools select {
+  width: auto;
+  max-width: 260px;
+  font-size: 13px;
+}
+.sheet-tools p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.run-scroll table,
+.print-only table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.run-scroll th,
+.run-scroll td,
+.print-only th,
+.print-only td {
+  text-align: left;
+  padding: 9px 11px;
+  border-bottom: 1px solid #dce1d2;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.run-scroll thead th {
+  background: #ebefe0;
+  font: 700 10px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.time-tag {
+  font: 600 13px var(--mono);
+  white-space: nowrap;
+}
+.subtime,
+.idle {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.run-scroll .sel {
+  background: #e8f0cf;
+}
+.run-scroll .hilite {
+  background: #ecf1dc;
+}
+.run-scroll .cell-match {
+  font-weight: 600;
+  color: #263f30;
+}
+.run-scroll .vs {
+  font-weight: 400;
+  color: #5d725f;
+}
+.run-scroll tbody th {
+  white-space: nowrap;
+}
+.run-scroll tbody .idle {
+  color: #65765e;
+}
+.print-only {
+  display: none;
+}
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 22px 0 25px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+}
+footer b {
+  font-family: var(--serif);
+  font-size: 16px;
+  color: var(--ink);
+}
+footer span {
+  margin: 0 4px;
+}
+@media (min-width: 1500px) {
+  .barinner,
+  main {
+    max-width: 1370px;
+  }
+}
+@media (max-width: 980px) {
+  .barinner,
+  main {
+    padding-inline: 20px;
+  }
+  .desk {
+    grid-template-columns: 225px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .setup,
+  .atlas-panel,
+  .sheet {
+    padding: 15px;
+  }
+  .atlas-body {
+    grid-template-columns: minmax(0, 1fr) 148px;
+    gap: 9px;
+  }
+  .ticket {
+    padding: 12px;
+  }
+  .compare {
+    padding: 14px;
+    gap: 12px;
+  }
+  .matrix-scroll th[scope='row'] {
+    max-width: 85px;
+  }
+  .team-name {
+    max-width: 64px;
+  }
+}
+@media (max-width: 800px) {
+  .desk {
+    grid-template-columns: 215px minmax(0, 1fr);
+  }
+  .atlas-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ticket {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 2px 14px;
+  }
+  .ticket-eye {
+    grid-column: 1/-1;
+  }
+  .ticket #spot {
+    display: grid;
+    gap: 4px;
+  }
+  .duel {
+    padding: 4px 0;
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .match-team {
+    font-size: 19px;
+  }
+  .versus {
+    margin: 0;
+  }
+  .ticket-meta {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    display: block;
+    font-size: 11px;
+  }
+  .ticket-meta span {
+    display: inline-block;
+    margin-right: 6px;
+  }
+  .ticket button {
+    width: auto;
+    min-width: 90px;
+    margin: 0;
+    z-index: 1;
+  }
+  .compare {
+    grid-template-columns: 1fr;
+  }
+  .desc {
+    margin-bottom: 10px;
+  }
+}
+@media (max-width: 660px) {
+  .barinner,
+  main {
+    padding-inline: 14px;
+  }
+  .barinner {
+    min-height: 56px;
+    gap: 8px;
+  }
+  .bar-rule,
+  .bar-sub,
+  .hero-mark {
+    display: none;
+  }
+  .brand {
+    font-size: 1.28rem;
+    gap: 7px;
+  }
+  .brand svg {
+    width: 30px;
+    height: 30px;
+  }
+  .bar nav {
+    gap: 5px;
+  }
+  .bar button {
+    min-height: 32px;
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+  .intro {
+    padding: 22px 0 15px;
+  }
+  .intro-sub {
+    font-size: 13px;
+  }
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stats > div {
+    padding: 9px 12px;
+  }
+  .stats > div:nth-child(3) {
+    border-left: 0;
+  }
+  .stats > div:nth-child(n + 3) {
+    border-top: 1px solid #c2cbb6;
+  }
+  .stats strong {
+    font-size: 1.7rem;
+  }
+  .stats small {
+    font-size: 11px;
+  }
+  .desk {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .setup,
+  .workspace {
+    width: 100%;
+  }
+  .setup {
+    order: 2;
+  }
+  .workspace {
+    order: 1;
+  }
+  .atlas-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .matrix-scroll table {
+    width: max-content;
+    min-width: 100%;
+  }
+  .matrix-scroll td button {
+    min-width: 24px;
+  }
+  .matrix-scroll td {
+    min-width: 24px;
+  }
+  .compare {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 12px;
+    margin-top: 10px;
+  }
+  .compare h2 {
+    font-size: 1.26rem;
+  }
+  .sheet {
+    margin-top: 12px;
+  }
+  .sheet-heading {
+    align-items: start;
+    flex-wrap: wrap;
+  }
+  .sheet-tools {
+    align-items: start;
+    flex-wrap: wrap;
+  }
+  .sheet-tools p {
+    font-size: 11px;
+  }
+  .export button {
+    padding: 5px 8px;
+  }
+  .paper-tag {
+    font-size: 8px;
+  }
+  .run-scroll table {
+    min-width: 500px;
+  }
+  .run-scroll table.personal {
+    min-width: 425px;
+  }
+  .fields input {
+    font-size: 14px;
+  }
+  .setup textarea {
+    height: 105px;
+  }
+  .notice,
+  .error {
+    font-size: 12px;
+  }
+  .ticket-meta,
+  .ticket button {
+    font-size: 11px;
+  }
+  footer {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 345px) {
+  .barinner,
+  main {
+    padding-inline: 9px;
+  }
+  .brand {
+    font-size: 1.1rem;
+  }
+  .brand svg {
+    width: 25px;
+  }
+  .ticket {
+    grid-template-columns: 1fr;
+  }
+  .ticket button {
+    justify-self: start;
+    margin-top: 7px;
+  }
+  .compare {
+    grid-template-columns: 1fr;
+  }
+  h2 {
+    font-size: 1.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body,
+  main {
+    background: white;
+    color: black;
+    font: 10pt Arial, sans-serif;
+  }
+  main {
+    max-width: none;
+    padding: 0;
+  }
+  .bar,
+  .skip,
+  main > :not(.print-only) {
+    display: none !important;
+  }
+  .print-only {
+    display: block;
+  }
+  .print-only h1 {
+    font-size: 22pt;
+    margin: 0 0 3mm;
+  }
+  .print-only p {
+    margin: 0 0 4mm;
+  }
+  .print-only table {
+    border-collapse: collapse;
+    font-size: 9pt;
+  }
+  .print-only th,
+  .print-only td {
+    border-bottom: 1px solid #bbb;
+    padding: 2mm 1.5mm;
+  }
+  .print-only tr {
+    break-inside: avoid;
+  }
+  .print-only thead {
+    display: table-header-group;
+  }
+}
+
+.mobile-jumps {
+  display: none;
+}
+.field-error {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  background: #ffede7;
+  color: #80271d;
+  font-size: 12px;
+  border-left: 3px solid #ac4936;
+}
+.apply svg {
+  color: var(--leaf);
+}
+#matrix tbody th {
+  position: sticky;
+  left: 0;
+  background: var(--paper);
+  z-index: 1;
+}
+.run-scroll tbody th {
+  position: sticky;
+  left: 0;
+  background: var(--paper);
+}
+.run-scroll tr.hilite th {
+  background: #ecf1dc;
+}
+@media (max-width: 660px) {
+  .mobile-jumps {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin: 0 0 12px;
+  }
+  .mobile-jumps a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 4px 10px;
+    background: #e3eada;
+    border: 1px solid #becab3;
+    border-radius: 5px;
+    color: #294638;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .mobile-jumps a:hover {
+    background: #d9e2cb;
+  }
+  .matrix-scroll {
+    scrollbar-width: thin;
+  }
+}
+@media print {
+  .mobile-jumps {
+    display: none !important;
+  }
+}
+
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#atlas">Skip to pairing atlas</a>
+    <header class="bar">
+      <div class="barinner">
+        <div class="brand">
+          <svg width="37" height="37" viewBox="0 0 37 37" aria-hidden="true">
+            <rect width="37" height="37" rx="10" fill="#dbef87" />
+            <g fill="none" stroke="#173f38" stroke-width="2.4" stroke-linecap="round">
+              <path d="M9 11h13a6 6 0 0 1 0 12h-7m-6-6h13M9 29V11m7 13 5 5" />
+            </g></svg
+          ><span>Rallyweft</span>
+        </div>
+        <span class="bar-rule"></span><span class="bar-sub">Tournament desk</span>
+        <nav aria-label="File actions">
+          <button type="button" id="open">Open setup</button
+          ><button type="button" id="save" class="solid-light">Save setup</button
+          ><input type="file" id="file" accept=".json,application/json" hidden />
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <section class="intro" aria-labelledby="event-title">
+        <div>
+          <p class="overline"><i></i> ROUND ROBIN <span>/</span> COURT PLANNER</p>
+          <h1 id="event-title">Saturday court club</h1>
+          <p class="intro-sub" id="date-line"></p>
+        </div>
+        <div class="hero-mark" aria-hidden="true">
+          <svg viewBox="0 0 156 85" fill="none">
+            <g stroke="#29766a" stroke-width="1.8">
+              <path
+                d="m18 40 88-29 36 30-88 31Z M30 36l36 31m28-52 36 31M67 24l36 31M19 40l36 30m-19-26 73-24m-58 37 73-25M68 24l7-2"
+              />
+              <path d="m64 26 4-12 40 34-4 11" stroke="#738637" stroke-width="2.5" />
+              <path d="m10 53 20 16m-8-23 7 6" stroke="#a0ad95" />
+            </g>
+          </svg>
+        </div>
+      </section>
+      <nav class="mobile-jumps" aria-label="Jump to a section">
+        <a href="#setup-head">Edit setup</a><a href="#atlas">Pairing atlas</a
+        ><a href="#sheet">Court sheet</a>
+      </nav>
+      <section class="stats" aria-label="Schedule at a glance">
+        <div>
+          <span class="stat-head">Pool</span><strong id="s-pool"></strong><small id="s-per"></small>
+        </div>
+        <div>
+          <span class="stat-head">Pairings</span><strong id="s-matches"></strong
+          ><small>Each pair meets once</small>
+        </div>
+        <div>
+          <span class="stat-head">Court waves</span><strong id="s-waves"></strong
+          ><small id="s-courts"></small>
+        </div>
+        <div class="last-stat">
+          <span class="stat-head">Final whistle</span><strong id="s-end"></strong
+          ><small id="s-span"></small>
+        </div>
+      </section>
+      <noscript
+        ><p>This offline planner requires JavaScript. No information is sent anywhere.</p></noscript
+      >
+      <div id="stale" role="status" class="notice" hidden></div>
+      <div id="error" role="alert" class="error" hidden></div>
+      <div class="desk">
+        <aside class="setup" aria-labelledby="setup-head">
+          <div class="section-head">
+            <span class="num">01</span>
+            <h2 id="setup-head" tabindex="-1">The setup</h2>
+          </div>
+          <form id="setup-form" novalidate>
+            <label for="title">Event name</label
+            ><input
+              id="title"
+              maxlength="128"
+              aria-describedby="title-help"
+              type="text"
+              required
+            /><span id="title-help" class="sr">Up to 64 characters.</span>
+            <div class="label-row">
+              <label for="teams">Team names</label><span>One per line</span>
+            </div>
+            <textarea
+              id="teams"
+              rows="6"
+              spellcheck="false"
+              required
+              aria-describedby="teams-help"
+            ></textarea
+            ><small id="teams-help">2–24 distinct teams</small>
+            <div class="fields">
+              <div>
+                <label for="date">Event date</label
+                ><input type="date" id="date" min="2000-01-01" max="2099-12-31" />
+              </div>
+              <div><label for="start">Start time</label><input type="time" id="start" /></div>
+            </div>
+            <div class="thirds">
+              <div>
+                <label for="courts">Courts</label
+                ><input type="number" id="courts" min="1" max="12" />
+              </div>
+              <div>
+                <label for="minutes">Match <em>(min)</em></label
+                ><input type="number" id="minutes" min="1" max="180" />
+              </div>
+              <div>
+                <label for="change">Switch <em>(min)</em></label
+                ><input type="number" id="change" min="0" max="60" />
+              </div>
+            </div>
+            <label for="mode">Scheduling style</label
+            ><select id="mode">
+              <option value="compact">Compact waves</option>
+              <option value="rounds">Full rounds first</option>
+            </select>
+            <p id="field-error" role="alert" class="field-error" hidden></p>
+            <button class="primary apply" type="submit">
+              Build schedule
+              <svg
+                aria-hidden="true"
+                width="17"
+                height="17"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+              >
+                <path d="m4 15 11-11M5 4h10v10" />
+              </svg>
+            </button>
+            <button class="text-btn demo" type="button" id="demo">Restore club demo</button>
+          </form>
+        </aside>
+        <div class="workspace">
+          <section class="atlas-panel" id="atlas" tabindex="-1" aria-labelledby="atlas-head">
+            <div class="section-head">
+              <span class="num">02</span>
+              <h2 id="atlas-head">Pairing atlas</h2>
+              <span class="paper-tag">MATCH MAP</span>
+            </div>
+            <p class="desc">
+              Pick a tile to find that matchup. Its number is the wave: games that start together.
+            </p>
+            <div class="atlas-body">
+              <div
+                class="matrix-scroll"
+                tabindex="0"
+                role="region"
+                aria-label="Pairing atlas, scroll if needed"
+              >
+                <table id="matrix">
+                  <caption class="sr">
+                    Matchups by team; column letters match the roster on the left
+                  </caption>
+                </table>
+              </div>
+              <section class="ticket" aria-labelledby="ticket-title">
+                <p id="ticket-title" class="ticket-eye"><i></i> MATCH SPOTLIGHT</p>
+                <div id="spot"></div>
+                <button type="button" id="find-wave">
+                  Show wave
+                  <svg
+                    aria-hidden="true"
+                    width="15"
+                    height="15"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                  >
+                    <path d="M8 2v11m-5-5 5 5 5-5" />
+                  </svg>
+                </button>
+              </section>
+            </div>
+            <div class="atlas-foot">
+              <span aria-hidden="true" class="legend-swatch"></span><span>Earlier</span
+              ><span class="legend-line"></span><span>Later</span
+              ><span class="vhint">One tile per pairing</span>
+            </div>
+          </section>
+          <section class="compare" aria-labelledby="compare-head">
+            <div class="compare-copy">
+              <p class="mini-kicker">FLOOR TIME</p>
+              <h2 id="compare-head">Two ways to run it</h2>
+              <p id="compare-note"></p>
+            </div>
+            <div class="rails" id="rails"></div>
+          </section>
+          <details class="method">
+            <summary>Scheduling notes &amp; limits</summary>
+            <p>
+              <b>Full rounds</b> finish every match in one circle-method round before the next
+              begins. An odd pool has one bye per round. <b>Compact waves</b> can mix rounds to fill
+              courts. A deterministic search favors fewer waves, then fewer consecutive appearances.
+              The result never takes longer than the full-round plan, but is not always the shortest
+              possible.
+            </p>
+            <p id="fairness"></p>
+            <p>
+              Match times are estimates in venue wall time. Switch minutes are added between waves,
+              not after the final game. This is one pool with no seedings, playoffs, uneven match
+              lengths or guaranteed rest interval. Clock changes and venue closures are not modeled.
+            </p>
+          </details>
+        </div>
+      </div>
+      <section class="sheet" id="sheet" tabindex="-1" aria-labelledby="sheet-head">
+        <div class="sheet-heading">
+          <div class="section-head">
+            <span class="num">03</span>
+            <h2 id="sheet-head">Court sheet</h2>
+          </div>
+          <div class="export">
+            <button type="button" id="csv">Download CSV</button
+            ><button type="button" id="print">Print sheet</button>
+          </div>
+        </div>
+        <div class="sheet-tools">
+          <div>
+            <label for="filter">View</label
+            ><select id="filter"></select>
+          </div>
+          <p id="sheet-meta"></p>
+        </div>
+        <div
+          id="sheet-scroll"
+          class="run-scroll"
+          role="region"
+          aria-label="Schedule table, scroll if needed"
+          tabindex="0"
+        >
+          <table id="run-table"></table>
+        </div>
+      </section>
+      <section class="print-only" aria-label="Printable schedule">
+        <h1 id="print-title"></h1>
+        <p id="print-info"></p>
+        <table id="print-table"></table>
+      </section>
+      <footer>
+        <div><b>Rallyweft</b> <span>·</span> The local tournament desk</div>
+        <p>Works offline. Save a setup file to keep your edits.</p>
+      </footer>
+      <div id="announce" aria-live="polite" class="sr"></div>
+    </main>
+    <script>
+      /* Rallyweft's scheduling engine. Arithmetic uses venue-local civil minutes. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else Object.defineProperty(root, 'Rallyweft', { value: api });
+})(globalThis, function () {
+  'use strict';
+  const FORMAT = 'rallyweft/1';
+  const DEMO = {
+    format: FORMAT,
+    title: 'Saturday court club',
+    teams: ['Northline', 'Foxglove', 'Mariner', 'Copper', 'Kestrel', 'Clover', 'Rook', 'Juniper'],
+    courts: 3,
+    date: '2027-04-17',
+    start: '09:00',
+    minutes: 12,
+    change: 3,
+    mode: 'compact',
+  };
+  const key = (a, b) => Math.min(a, b) + ':' + Math.max(a, b);
+  function fail(field, message) {
+    const error = new Error(message);
+    error.field = field;
+    throw error;
+  }
+  function cleanText(value, field, limit) {
+    if (
+      typeof value !== 'string' ||
+      /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(value)
+    ) {
+      fail(field, 'Use a single line of plain text without control characters.');
+    }
+    value = value.trim().normalize('NFC');
+    if (!value || Array.from(value).length > limit)
+      fail(field, 'Use between 1 and ' + limit + ' characters.');
+    return value;
+  }
+  function integer(value, lo, hi, field) {
+    if (!Number.isInteger(value) || value < lo || value > hi)
+      fail(field, 'Enter a whole number from ' + lo + ' to ' + hi + '.');
+    return value;
+  }
+  function validate(input) {
+    if (!input || typeof input !== 'object' || input.format !== FORMAT)
+      fail('file', 'Choose a Rallyweft v1 setup JSON file.');
+    const title = cleanText(input.title, 'title', 64);
+    if (!Array.isArray(input.teams) || input.teams.length < 2 || input.teams.length > 24)
+      fail('teams', 'Enter 2–24 teams, one name per line.');
+    const teams = input.teams.map((x) => cleanText(x, 'teams', 40));
+    const seen = new Set();
+    for (const team of teams) {
+      const id = team.normalize('NFKC').toLowerCase();
+      if (seen.has(id))
+        fail('teams', 'Duplicate team: ' + team + '. Give each team a distinct name.');
+      seen.add(id);
+    }
+    const courts = integer(input.courts, 1, 12, 'courts');
+    const minutes = integer(input.minutes, 1, 180, 'minutes');
+    const change = integer(input.change, 0, 60, 'change');
+    if (typeof input.date !== 'string' || !/^20\d\d-\d{2}-\d{2}$/.test(input.date))
+      fail('date', 'Choose a date between 2000 and 2099.');
+    const date = new Date(input.date + 'T00:00:00Z');
+    if (!Number.isFinite(date.valueOf()) || date.toISOString().slice(0, 10) !== input.date)
+      fail('date', 'Choose a valid calendar date.');
+    if (typeof input.start !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.start))
+      fail('start', 'Enter a 24-hour start time, e.g. 09:30.');
+    if (!['compact', 'rounds'].includes(input.mode)) fail('mode', 'Choose Compact or Full rounds.');
+    return {
+      format: FORMAT,
+      title,
+      teams,
+      courts,
+      date: input.date,
+      start: input.start,
+      minutes,
+      change,
+      mode: input.mode,
+    };
+  }
+  function rounds(n) {
+    const ring = Array.from({ length: n }, (_, i) => i);
+    if (n % 2) ring.push(-1);
+    const result = [];
+    for (let r = 0; r < ring.length - 1; r++) {
+      const edges = [];
+      for (let i = 0; i < ring.length / 2; i++) {
+        let a = ring[i],
+          b = ring[ring.length - 1 - i];
+        if (a >= 0 && b >= 0) edges.push({ a: Math.min(a, b), b: Math.max(a, b), r: r + 1 });
+      }
+      result.push(edges);
+      ring.splice(1, 0, ring.pop());
+    }
+    return result;
+  }
+  function roundWaves(rr, courts) {
+    const result = [];
+    for (const group of rr)
+      for (let i = 0; i < group.length; i += courts) result.push(group.slice(i, i + courts));
+    return result;
+  }
+  function restScore(waves, n) {
+    const last = Array(n).fill(-1);
+    let consecutive = 0,
+      longestIdle = 0;
+    waves.forEach((games, i) =>
+      games.forEach((e) =>
+        [e.a, e.b].forEach((t) => {
+          if (last[t] >= 0) {
+            const gap = i - last[t] - 1;
+            if (gap === 0) consecutive++;
+            longestIdle = Math.max(longestIdle, gap);
+          }
+          last[t] = i;
+        })
+      )
+    );
+    return [waves.length, consecutive, longestIdle];
+  }
+  function better(a, b) {
+    return a[0] < b[0] || (a[0] === b[0] && (a[1] < b[1] || (a[1] === b[1] && a[2] < b[2])));
+  }
+  function packed(rr, courts, n) {
+    const baseline = roundWaves(rr, courts);
+    let best = baseline,
+      bestScore = restScore(best, n);
+    const capacity = Math.min(courts, Math.floor(n / 2));
+    if (capacity >= Math.floor(n / 2)) return best;
+    const edges = rr.flat();
+    for (let attempt = 0; attempt < 12; attempt++) {
+      let random = 9281 + attempt * 97117;
+      const rand = () => {
+        random = (Math.imul(random, 1664525) + 1013904223) >>> 0;
+        return random / 4294967296;
+      };
+      const left = Array(n).fill(n - 1),
+        last = Array(n).fill(-4);
+      let pending = edges.map((e) => ({ e, tie: rand() }));
+      const plan = [];
+      while (pending.length) {
+        const w = plan.length,
+          used = new Set(),
+          games = [];
+        const scored = pending
+          .map((item) => {
+            const { a, b } = item.e;
+            const gapA = Math.min(4, w - last[a]),
+              gapB = Math.min(4, w - last[b]);
+            return {
+              item,
+              score:
+                (left[a] + left[b]) * (attempt % 3 === 0 ? 5 : 3) +
+                (gapA + gapB) * (attempt % 2 === 0 ? 1 : 2) +
+                item.tie * 3,
+            };
+          })
+          .sort((a, b) => b.score - a.score);
+        const chosen = new Set();
+        for (const cand of scored) {
+          const { e } = cand.item;
+          if (used.has(e.a) || used.has(e.b)) continue;
+          used.add(e.a);
+          used.add(e.b);
+          chosen.add(cand.item);
+          games.push(e);
+          if (games.length === capacity) break;
+        }
+        for (const t of used) {
+          left[t]--;
+          last[t] = w;
+        }
+        pending = pending.filter((x) => !chosen.has(x));
+        plan.push(games);
+        if (plan.length >= bestScore[0] && pending.length) break;
+      }
+      if (!pending.length) {
+        const score = restScore(plan, n);
+        if (better(score, bestScore)) {
+          best = plan;
+          bestScore = score;
+        }
+      }
+    }
+    return best;
+  }
+  function place(waves, n, courts) {
+    // Share court appearances where possible. This does not promise equal court use.
+    const visits = Array.from({ length: n }, () => Array(courts).fill(0));
+    return waves.map((games, w) => {
+      const occupied = new Set();
+      return games
+        .map((e) => {
+          let pick = -1,
+            cost = Infinity;
+          for (let j = 0; j < courts; j++) {
+            const c = (w + j) % courts;
+            if (occupied.has(c)) continue;
+            const price = visits[e.a][c] + visits[e.b][c];
+            if (price < cost) {
+              cost = price;
+              pick = c;
+            }
+          }
+          occupied.add(pick);
+          visits[e.a][pick]++;
+          visits[e.b][pick]++;
+          return { ...e, wave: w + 1, court: pick + 1 };
+        })
+        .sort((a, b) => a.court - b.court);
+    });
+  }
+  function schedules(input) {
+    const cfg = validate(input),
+      n = cfg.teams.length,
+      rr = rounds(n);
+    const standard = roundWaves(rr, cfg.courts),
+      compact = packed(rr, cfg.courts, n);
+    const waves = place(cfg.mode === 'compact' ? compact : standard, n, cfg.courts);
+    const base = Date.parse(cfg.date + 'T' + cfg.start + ':00Z') / 60000;
+    const step = cfg.minutes + cfg.change;
+    const entries = waves
+      .flat()
+      .map((g) => ({
+        ...g,
+        begin: base + (g.wave - 1) * step,
+        end: base + (g.wave - 1) * step + cfg.minutes,
+      }));
+    const byPair = new Map(entries.map((e) => [key(e.a, e.b), e]));
+    const finish = base + (waves.length - 1) * step + cfg.minutes;
+    const scores = restScore(waves, n);
+    return {
+      cfg,
+      n,
+      waves,
+      entries,
+      byPair,
+      base,
+      finish,
+      step,
+      roundCount: rr.length,
+      compactWaves: compact.length,
+      roundWaves: standard.length,
+      saving: (standard.length - compact.length) * step,
+      consecutive: scores[1],
+      longestIdle: scores[2],
+      lowerBound: Math.max(
+        n - 1,
+        Math.ceil(entries.length / Math.min(cfg.courts, Math.floor(n / 2)))
+      ),
+    };
+  }
+  function stamp(min) {
+    const iso = new Date(min * 60000).toISOString();
+    return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
+  }
+  function gamesFor(p, t) {
+    return p.entries.filter((e) => t === null || t === e.a || t === e.b);
+  }
+  function csv(p, t = null) {
+    const checked = (v) => {
+      let s = String(v);
+      // Spreadsheet-import guard for user-supplied names that resemble formulas.
+      if (/^[\s]*[=+@-]/u.test(s)) s = "'" + s;
+      return '"' + s.replaceAll('"', '""') + '"';
+    };
+    const rows = [
+      ['Wave', 'Court', 'Start date', 'Start time', 'End date', 'End time', 'Team A', 'Team B'],
+    ];
+    for (const e of gamesFor(p, t)) {
+      const b = stamp(e.begin),
+        f = stamp(e.end);
+      rows.push([
+        e.wave,
+        e.court,
+        b.date,
+        b.time,
+        f.date,
+        f.time,
+        p.cfg.teams[e.a],
+        p.cfg.teams[e.b],
+      ]);
+    }
+    return rows.map((row) => row.map(checked).join(',')).join('\r\n') + '\r\n';
+  }
+  function duration(min) {
+    if (min < 60) return min + ' min';
+    return Math.floor(min / 60) + ' h' + (min % 60 ? ' ' + (min % 60) + ' min' : '');
+  }
+  return {
+    FORMAT,
+    DEMO,
+    validate,
+    key,
+    rounds,
+    schedules,
+    stamp,
+    csv,
+    gamesFor,
+    duration,
+    restScore,
+  };
+});
+
+    </script>
+    <script>
+      (function () {
+  'use strict';
+  const E = window.Rallyweft,
+    $ = (id) => document.getElementById(id);
+  const fieldIds = ['title', 'teams', 'date', 'start', 'courts', 'minutes', 'change', 'mode'];
+  let plan,
+    selected,
+    filter = null,
+    dirty = false,
+    announced = 0,
+    focusKey;
+  const node = (tag, cls, txt) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (txt !== undefined) e.textContent = String(txt);
+    return e;
+  };
+  const put = (id, txt) => {
+    $(id).textContent = txt;
+  };
+  const letter = (i) => String.fromCharCode(65 + i);
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
+  const dateLabel = (s) =>
+    new Intl.DateTimeFormat('en-GB', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(s + 'T00:00:00Z'));
+  function say(s) {
+    clearTimeout(announced);
+    put('announce', '');
+    announced = setTimeout(() => put('announce', s), 40);
+  }
+  function cleanError() {
+    $('error').hidden = true;
+    put('error', '');
+    $('field-error').hidden = true;
+    put('field-error', '');
+    fieldIds.forEach((id) => $(id).removeAttribute('aria-invalid'));
+  }
+  function showError(err) {
+    const message = err.message || 'The setup could not be read.';
+    if (fieldIds.includes(err.field)) {
+      put('field-error', message);
+      $('field-error').hidden = false;
+      $(err.field).setAttribute('aria-invalid', 'true');
+      $(err.field).setAttribute(
+        'aria-describedby',
+        [
+          err.field === 'teams' ? 'teams-help' : err.field === 'title' ? 'title-help' : '',
+          'field-error',
+        ]
+          .filter(Boolean)
+          .join(' ')
+      );
+      $(err.field).focus();
+    } else {
+      put('error', message);
+      $('error').hidden = false;
+      $('error').tabIndex = -1;
+      $('error').focus();
+    }
+  }
+  function clearDescriptions() {
+    fieldIds.forEach((id) => {
+      if (id === 'teams' || id === 'title') $(id).setAttribute('aria-describedby', id + '-help');
+      else $(id).removeAttribute('aria-describedby');
+    });
+  }
+  function markDirty(v) {
+    dirty = v;
+    $('stale').hidden = !v;
+    put(
+      'stale',
+      v ? 'Edits are not applied. Build the schedule before saving, printing or exporting.' : ''
+    );
+    ['csv', 'print', 'save'].forEach((id) => ($(id).disabled = v));
+  }
+  function getFields() {
+    return {
+      format: E.FORMAT,
+      title: $('title').value,
+      teams: $('teams')
+        .value.split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+      date: $('date').value,
+      start: $('start').value,
+      courts: $('courts').valueAsNumber,
+      minutes: $('minutes').valueAsNumber,
+      change: $('change').valueAsNumber,
+      mode: $('mode').value,
+    };
+  }
+  function fillForm(c) {
+    fieldIds.forEach((id) => ($(id).value = id === 'teams' ? c.teams.join('\n') : String(c[id])));
+  }
+  function fmtWhen(min) {
+    const x = E.stamp(min);
+    return x.time + (x.date !== plan.cfg.date ? ' · ' + x.date : '');
+  }
+  function tableHead(headers, caption) {
+    const cap = node('caption', 'sr', caption),
+      head = node('thead'),
+      tr = node('tr');
+    headers.forEach((s) => {
+      const th = node('th', null, s);
+      th.scope = 'col';
+      tr.append(th);
+    });
+    head.append(tr);
+    return [cap, head];
+  }
+  function buildAtlas() {
+    const table = $('matrix'),
+      n = plan.n;
+    const [cap, head] = tableHead(
+      ['Team', ...plan.cfg.teams.map((_, i) => letter(i))],
+      'Each button gives the wave for one pair. Upper-triangle tiles only. Arrow keys move between neighboring pairings.'
+    );
+    plan.cfg.teams.forEach((name, i) => (head.rows[0].cells[i + 1].title = name));
+    const body = node('tbody');
+    for (let a = 0; a < n; a++) {
+      const row = node('tr'),
+        th = node('th');
+      th.scope = 'row';
+      th.title = plan.cfg.teams[a];
+      th.append(node('span', 'row-key', letter(a)), node('span', 'team-name', plan.cfg.teams[a]));
+      row.append(th);
+      for (let b = 0; b < n; b++) {
+        const cell = node('td');
+        if (b > a) {
+          const k = E.key(a, b),
+            g = plan.byPair.get(k),
+            tone = Math.min(4, Math.floor(((g.wave - 1) * 5) / plan.waves.length));
+          const btn = node('button', 'tone' + tone, g.wave);
+          btn.type = 'button';
+          btn.dataset.pair = k;
+          btn.tabIndex = k === focusKey ? 0 : -1;
+          btn.setAttribute('aria-pressed', String(k === selected));
+          const label =
+            plan.cfg.teams[a] +
+            ' vs ' +
+            plan.cfg.teams[b] +
+            ', wave ' +
+            g.wave +
+            ', court ' +
+            g.court;
+          btn.setAttribute('aria-label', label);
+          btn.title = label;
+          btn.classList.toggle('active', k === selected);
+          cell.append(btn);
+        } else {
+          cell.className = b === a ? 'diag' : 'mirror';
+          if (a === b) cell.textContent = '·';
+          cell.setAttribute('aria-hidden', 'true');
+        }
+        row.append(cell);
+      }
+      body.append(row);
+    }
+    table.replaceChildren(cap, head, body);
+  }
+  function renderSpot() {
+    const g = plan.byPair.get(selected);
+    if (!g) return;
+    const spot = $('spot'),
+      duel = node('div', 'duel'),
+      meta = node('div', 'ticket-meta');
+    duel.append(
+      node('p', 'match-team', plan.cfg.teams[g.a]),
+      node('div', 'versus', 'VS'),
+      node('p', 'match-team', plan.cfg.teams[g.b])
+    );
+    const line = node('span');
+    line.append(
+      node('strong', null, 'Wave ' + String(g.wave).padStart(2, '0')),
+      ' · Court ' + g.court
+    );
+    meta.append(line, node('span', null, fmtWhen(g.begin) + ' – ' + fmtWhen(g.end)));
+    spot.replaceChildren(duel, meta);
+  }
+  function choosePair(k) {
+    if (!plan.byPair.has(k)) return;
+    const prev = $('matrix').querySelector('button.active');
+    if (prev) {
+      prev.classList.remove('active');
+      prev.setAttribute('aria-pressed', 'false');
+    }
+    selected = k;
+    setFocusKey(k);
+    const btn = $('matrix').querySelector('[data-pair="' + k + '"]');
+    btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
+    renderSpot();
+    const g = plan.byPair.get(k);
+    say(
+      plan.cfg.teams[g.a] +
+        ' vs ' +
+        plan.cfg.teams[g.b] +
+        ': wave ' +
+        g.wave +
+        ', court ' +
+        g.court +
+        ', ' +
+        fmtWhen(g.begin) +
+        '.'
+    );
+  }
+  function setFocusKey(k) {
+    const old = $('matrix').querySelector('button[tabindex="0"]');
+    if (old) old.tabIndex = -1;
+    const b = $('matrix').querySelector('[data-pair="' + k + '"]');
+    if (b) {
+      b.tabIndex = 0;
+      focusKey = k;
+    }
+  }
+  function compare() {
+    const p = plan;
+    const rail = (name, w, reference) => {
+      const row = node('div', 'rail'),
+        label = node('div', 'rlabel'),
+        track = node('div', 'track'),
+        fill = node('div', 'fill');
+      label.append(node('span', null, name), node('b', null, plural(w, 'wave')));
+      fill.style.width = (100 * w) / reference + '%';
+      track.append(fill);
+      row.append(label, track);
+      return row;
+    };
+    $('rails').replaceChildren(
+      rail('Compact waves', p.compactWaves, p.roundWaves),
+      rail('Full rounds', p.roundWaves, p.roundWaves)
+    );
+    put(
+      'compare-note',
+      p.saving
+        ? 'Compact finishes ' + E.duration(p.saving) + ' sooner.'
+        : 'Both plans finish at the same time.'
+    );
+    put(
+      'fairness',
+      plural(p.consecutive, 'consecutive team appearance') +
+        ' in the selected plan; longest wait between games: ' +
+        plural(p.longestIdle, 'idle wave') +
+        '. The basic capacity lower bound is ' +
+        plural(p.lowerBound, 'wave') +
+        '.'
+    );
+  }
+  function courtSheet() {
+    const p = plan,
+      c = p.cfg,
+      table = $('run-table'),
+      body = node('tbody'),
+      games = E.gamesFor(p, filter);
+    const teamView = filter !== null;
+    $('csv').textContent = teamView ? 'Download team CSV' : 'Download CSV';
+    $('print').textContent = teamView ? 'Print team sheet' : 'Print sheet';
+    put(
+      'sheet-meta',
+      teamView
+        ? plural(games.length, 'match', 'matches') + ' for ' + c.teams[filter]
+        : plural(p.entries.length, 'match', 'matches') + ' · All courts · Venue-local time'
+    );
+    const headers = teamView
+      ? ['Wave / start', 'Opponent', 'Court', 'Wait since last game']
+      : ['Wave / start', ...Array.from({ length: c.courts }, (_, i) => 'Court ' + (i + 1))];
+    table.classList.toggle('personal', teamView);
+    const [cap, head] = tableHead(
+      headers,
+      teamView ? c.teams[filter] + ' team schedule' : 'Court assignments by wave'
+    );
+    function waveCell(w, start) {
+      const th = node('th');
+      th.scope = 'row';
+      th.append(
+        node('span', 'time-tag', E.stamp(start).time),
+        node(
+          'span',
+          'subtime',
+          'Wave ' +
+            String(w).padStart(2, '0') +
+            (E.stamp(start).date !== c.date ? ' · ' + E.stamp(start).date : '')
+        )
+      );
+      return th;
+    }
+    if (teamView) {
+      let previousEnd = null;
+      games.forEach((g) => {
+        const row = node('tr');
+        row.dataset.wave = g.wave;
+        row.tabIndex = -1;
+        row.append(
+          waveCell(g.wave, g.begin),
+          node('td', 'cell-match', c.teams[g.a === filter ? g.b : g.a]),
+          node('td', null, 'Court ' + g.court),
+          node('td', null, previousEnd === null ? 'First game' : E.duration(g.begin - previousEnd))
+        );
+        previousEnd = g.end;
+        body.append(row);
+      });
+    } else {
+      p.waves.forEach((wave, i) => {
+        const row = node('tr');
+        row.dataset.wave = i + 1;
+        row.tabIndex = -1;
+        row.append(waveCell(i + 1, p.base + i * p.step));
+        const byCourt = new Map(wave.map((g) => [g.court, g]));
+        for (let j = 1; j <= c.courts; j++) {
+          const td = node('td'),
+            g = byCourt.get(j);
+          if (g) {
+            td.dataset.match = E.key(g.a, g.b);
+            td.append(
+              node('span', 'cell-match', c.teams[g.a]),
+              node('span', 'vs', ' vs '),
+              node('span', 'cell-match', c.teams[g.b])
+            );
+          } else td.append(node('span', 'idle', 'Open court'));
+          row.append(td);
+        }
+        body.append(row);
+      });
+    }
+    table.replaceChildren(cap, head, body);
+    printSheet(games);
+  }
+  function printSheet(games) {
+    const c = plan.cfg;
+    put('print-title', c.title + (filter === null ? ' · Court sheet' : ' · ' + c.teams[filter]));
+    put(
+      'print-info',
+      dateLabel(c.date) +
+        ' · Venue-local times · ' +
+        plural(games.length, 'match', 'matches') +
+        ' · ' +
+        c.minutes +
+        ' min games / ' +
+        c.change +
+        ' min switches'
+    );
+    const [cap, head] = tableHead(
+      ['Wave', 'Court', 'Start', 'End', 'Team A', 'Team B'],
+      'Printable chronological fixture list'
+    );
+    const body = node('tbody');
+    games.forEach((g) => {
+      const tr = node('tr');
+      [g.wave, g.court, fmtWhen(g.begin), fmtWhen(g.end), c.teams[g.a], c.teams[g.b]].forEach((x) =>
+        tr.append(node('td', null, x))
+      );
+      body.append(tr);
+    });
+    $('print-table').replaceChildren(cap, head, body);
+  }
+  function apply(c, announce = true) {
+    const updated = E.schedules(c);
+    plan = updated;
+    selected = E.key(0, 1);
+    focusKey = selected;
+    filter = null;
+    fillForm(plan.cfg);
+    clearDescriptions();
+    cleanError();
+    markDirty(false);
+    document.title = plan.cfg.title + ' · Rallyweft';
+    put('event-title', plan.cfg.title);
+    put(
+      'date-line',
+      dateLabel(plan.cfg.date) +
+        ' · ' +
+        plan.cfg.start +
+        ' venue time · ' +
+        (plan.cfg.mode === 'compact' ? 'Compact waves' : 'Full rounds first')
+    );
+    put('s-pool', plan.n + ' teams');
+    put('s-per', plural(plan.n - 1, 'game') + ' per team');
+    put('s-matches', plan.entries.length);
+    put('s-waves', plan.waves.length);
+    put('s-courts', plural(plan.cfg.courts, 'court') + ' available');
+    put('s-end', E.stamp(plan.finish).time);
+    put(
+      's-span',
+      E.duration(plan.finish - plan.base) +
+        ' total' +
+        (E.stamp(plan.finish).date !== plan.cfg.date ? ' · ' + E.stamp(plan.finish).date : '')
+    );
+    const options = [
+      new Option('All teams & courts', ''),
+      ...plan.cfg.teams.map((s, i) => new Option(s, String(i))),
+    ];
+    $('filter').replaceChildren(...options);
+    buildAtlas();
+    renderSpot();
+    compare();
+    courtSheet();
+    if (announce)
+      say(
+        'Schedule built. ' +
+          plan.entries.length +
+          ' matches in ' +
+          plan.waves.length +
+          ' waves. Final whistle ' +
+          fmtWhen(plan.finish) +
+          '.'
+      );
+  }
+  function download(value, mime, name) {
+    if (dirty) return;
+    const url = URL.createObjectURL(new Blob([value], { type: mime }));
+    const a = node('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+  function slug(s) {
+    return (
+      s
+        .normalize('NFKD')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 50) || 'rallyweft'
+    );
+  }
+  $('setup-form').addEventListener('input', () => {
+    markDirty(true);
+    clearDescriptions();
+    cleanError();
+  });
+  $('setup-form').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    try {
+      apply(getFields());
+    } catch (e) {
+      showError(e);
+    }
+  });
+  $('matrix').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-pair]');
+    if (b) choosePair(b.dataset.pair);
+  });
+  $('matrix').addEventListener('keydown', (ev) => {
+    const btn = ev.target.closest('button[data-pair]');
+    if (!btn) return;
+    let [a, b] = btn.dataset.pair.split(':').map(Number);
+    if (ev.key === 'ArrowRight') b = Math.min(plan.n - 1, b + 1);
+    else if (ev.key === 'ArrowLeft') b = Math.max(a + 1, b - 1);
+    else if (ev.key === 'ArrowUp') a = Math.max(0, a - 1);
+    else if (ev.key === 'ArrowDown') a = Math.min(b - 1, a + 1);
+    else if (ev.key === 'Home') b = a + 1;
+    else if (ev.key === 'End') b = plan.n - 1;
+    else return;
+    ev.preventDefault();
+    const k = E.key(a, b);
+    setFocusKey(k);
+    $('matrix')
+      .querySelector('[data-pair="' + k + '"]')
+      .focus();
+  });
+  $('find-wave').addEventListener('click', () => {
+    const g = plan.byPair.get(selected);
+    filter = null;
+    $('filter').value = '';
+    courtSheet();
+    const row = $('run-table').querySelector('[data-wave="' + g.wave + '"]');
+    row.classList.add('hilite');
+    row.querySelector('[data-match="' + selected + '"]').classList.add('sel');
+    row.focus();
+    row.scrollIntoView({ block: 'center' });
+  });
+  $('filter').addEventListener('change', () => {
+    filter = $('filter').value === '' ? null : Number($('filter').value);
+    courtSheet();
+    say($('sheet-meta').textContent);
+  });
+  $('csv').addEventListener('click', () => {
+    download(
+      '\ufeff' + E.csv(plan, filter),
+      'text/csv;charset=utf-8',
+      slug(plan.cfg.title) +
+        (filter === null ? '-courts' : '-' + slug(plan.cfg.teams[filter])) +
+        '.csv'
+    );
+    say('CSV prepared for download.');
+  });
+  $('save').addEventListener('click', () => {
+    download(
+      JSON.stringify(plan.cfg, null, 2) + '\n',
+      'application/json',
+      slug(plan.cfg.title) + '.rallyweft.json'
+    );
+    say('Setup prepared for download.');
+  });
+  $('print').addEventListener('click', () => {
+    if (!dirty) window.print();
+  });
+  const askReplace = () =>
+    !(dirty || JSON.stringify(plan.cfg) !== JSON.stringify(E.validate(E.DEMO))) ||
+    window.confirm('Replace the current setup? Save a copy first if you want to keep it.');
+  $('demo').addEventListener('click', () => {
+    if (askReplace()) {
+      apply(E.DEMO);
+      say('Club demo restored.');
+    }
+  });
+  $('open').addEventListener('click', () => $('file').click());
+  $('file').addEventListener('change', async () => {
+    const f = $('file').files[0];
+    $('file').value = '';
+    if (!f) return;
+    try {
+      if (f.size > 32768)
+        throw new Error('Setup file is too large. Choose a Rallyweft JSON file under 32 KB.');
+      let raw;
+      try {
+        raw = JSON.parse(await f.text());
+      } catch {
+        throw new Error('That file is not valid JSON. Your current schedule was kept.');
+      }
+      let cfg;
+      try {
+        cfg = E.validate(raw);
+      } catch (err) {
+        throw new Error('Invalid setup: ' + err.message + ' Your current schedule was kept.');
+      }
+      if (askReplace()) apply(cfg);
+    } catch (e) {
+      showError(e);
+    }
+  });
+  apply(E.DEMO, false);
+})();
+
+    </script>
+  </body>
+</html>

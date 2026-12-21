@@ -1,0 +1,20 @@
+{
+  "format": "rallyweft/1",
+  "title": "Saturday court club",
+  "teams": [
+    "Northline",
+    "Foxglove",
+    "Mariner",
+    "Copper",
+    "Kestrel",
+    "Clover",
+    "Rook",
+    "Juniper"
+  ],
+  "courts": 3,
+  "date": "2027-04-17",
+  "start": "09:00",
+  "minutes": 12,
+  "change": 3,
+  "mode": "compact"
+}
